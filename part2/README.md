@@ -8,6 +8,19 @@ The course handout lists December 11, 2026 at 11:59 PM as the deadline. The five
 2. Open `quartus/bitcoin_hash.qpf` for synthesis after implementing the controller and datapath. The project selects Arria II GX EP2AGX45DF29I5.
 3. Use the verified [Part I SHA datapath](../sha256/rtl/simplified_sha256.sv) as the baseline for compression and SHA optimization.
 
+## Team plan
+
+| Task | Owner | Status | Evidence / PR |
+|---|---|---|---|
+| Import starter files and configure ModelSim and Quartus | Setup | Complete | [Setup commit](https://github.com/LawrenceL05/ece111-final-project/commit/6b2d395584829f7caff677a29bf3b6147ec4f8d6). Starter and testbench compiled and loaded in ModelSim. |
+| Read the 19-word header and compute the shared first-block hash | Unassigned | Not started | |
+| Implement serial double hashing for nonces 0â€“15 and write the 16 H0 results | Unassigned | Not started | |
+| Implement the parallel nonce design and compare it with the serial design | Unassigned | Not started | |
+| Optimize simplified SHA-256 and compare it with the Part I baseline | Unassigned | Not started | |
+| Verify both cores and capture passing transcripts and waveforms | Unassigned | Not started | |
+| Run Quartus and record area, timing, and cycle counts for each design | Unassigned | Not started | |
+| Complete the report, both summary workbooks, and submission ZIP | Both | Not started | |
+
 ## Implementation milestones
 
 - Read the 19 header words starting at message_addr. Compute the first block once and retain its eight-word intermediate hash.
@@ -17,4 +30,4 @@ The course handout lists December 11, 2026 at 11:59 PM as the deadline. The five
 
 ## Submission evidence
 
-Handout pp. 28–31 specify RTL and testbenches, passing simulation transcripts and waveforms, fitter and static timing reports for both SHA and Bitcoin hashing, and separate completed summary workbooks. Include the Bitcoin resource and timing screenshots in the report. Keep filled student information in the private submission package.
+Handout pp. 28ï¿½31 specify RTL and testbenches, passing simulation transcripts and waveforms, fitter and static timing reports for both SHA and Bitcoin hashing, and separate completed summary workbooks. Include the Bitcoin resource and timing screenshots in the report. Keep filled student information in the private submission package.
