@@ -1,6 +1,6 @@
 # Part II Bitcoin hashing
 
-The course handout lists December 11, 2026 at 11:59 PM as the deadline. The five starter files come from the supplied Part II archive. The RTL currently declares the interface and constants. Functional implementation is pending.
+The course handout lists December 11, 2026 at 11:59 PM as the deadline. The five starter files come from the supplied Part II archive. The RTL reads the 19 header words and computes the shared first-block SHA-256 midstate. Per-nonce processing and writeback are pending.
 
 ## Start here
 
@@ -13,7 +13,7 @@ The course handout lists December 11, 2026 at 11:59 PM as the deadline. The five
 | Task | Owner | Status | Evidence / PR |
 |---|---|---|---|
 | Import starter files and configure ModelSim and Quartus | Setup | Complete | [Setup commit](https://github.com/LawrenceL05/ece111-final-project/commit/6b2d395584829f7caff677a29bf3b6147ec4f8d6). Starter and testbench compiled and loaded in ModelSim. |
-| Read the 19-word header and compute the shared first-block hash | Unassigned | Not started | |
+| Read the 19-word header and compute the shared first-block hash | Unassigned | Complete | ModelSim matched all eight midstate words and three saved header words against the course reference in `tb_shared_midstate.sv`. |
 | Implement serial double hashing for nonces 0–15 and write the 16 H0 results | Unassigned | Not started | |
 | Implement the parallel nonce design and compare it with the serial design | Unassigned | Not started | |
 | Optimize simplified SHA-256 and compare it with the Part I baseline | Unassigned | Not started | |

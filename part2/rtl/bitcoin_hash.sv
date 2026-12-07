@@ -7,7 +7,22 @@ module bitcoin_hash (input logic        clk, reset_n, start,
 
 parameter num_nonces = 16;
 
-logic [ 4:0] state;
+typedef enum logic [2:0] {
+    IDLE, READ_WAIT, READ_CAPTURE, HEADER_READY,
+    COMPRESS, SAVE_MIDSTATE, MIDSTATE_READY
+} state_t;
+
+state_t state;
+logic [5:0] round_index;
+logic [31:0] a, b, c, d, e, f, g, h;
+logic [31:0] midstate [0:7];
+localparam logic [31:0] IV [0:7] = '{
+    32'h6a09e667, 32'hbb67ae85, 32'h3c6ef372, 32'ha54ff53a,
+    32'h510e527f, 32'h9b05688c, 32'h1f83d9ab, 32'h5be0cd19
+};
+logic [4:0] word_index;
+logic [31:0] schedule [0:15];
+logic [31:0] header_tail [0:2];
 logic [31:0] hout[num_nonces];
 
 parameter int k[64] = '{
@@ -21,11 +36,104 @@ parameter int k[64] = '{
     32'h748f82ee,32'h78a5636f,32'h84c87814,32'h8cc70208,32'h90befffa,32'ha4506ceb,32'hbef9a3f7,32'hc67178f2
 };
 
-// Student to add rest of the code here
+function logic [31:0] rightrotate(input logic [31:0] x,
+                                  input logic [ 7:0] r);
+   rightrotate = (x >> r) | (x << (32 - r));
+endfunction
 
+function logic [31:0] word_expansion(input logic [31:0] w0, w1, w9, w14);
+    logic [31:0] s0, s1;
+begin
+    s0 = rightrotate(w1, 7) ^ rightrotate(w1, 18) ^ (w1 >> 3);
+    s1 = rightrotate(w14, 17) ^ rightrotate(w14, 19) ^ (w14 >> 10);
+    word_expansion = w0 + s0 + w9 + s1;
+end
+endfunction
 
+function logic [255:0] sha256_op(input logic [31:0] a, b, c, d, e, f, g, h, w,
+                                 input logic [7:0] t);
+    logic [31:0] S1, S0, ch, maj, t1, t2;
+begin
+    S1 = rightrotate(e, 6) ^ rightrotate(e, 11) ^ rightrotate(e, 25);
+    ch = (e & f) ^ ((~e) & g);
+    t1 = h + S1 + ch + k[t] + w;
+    S0 = rightrotate(a, 2) ^ rightrotate(a, 13) ^ rightrotate(a, 22);
+    maj = (a & b) ^ (a & c) ^ (b & c);
+    t2 = S0 + maj;
+    sha256_op = {t1 + t2, a, b, c, d + t1, e, f, g};
+end
+endfunction
 
+assign mem_clk        = clk;
+assign mem_we         = 1'b0;
+assign mem_write_data = 32'd0;
+assign done           = (state == IDLE);
 
+always_ff @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin
+        state      <= IDLE;
+        word_index <= 5'd0;
+        mem_addr   <= 16'd0;
+    end else begin
+        case (state)
+            IDLE: begin
+                if (start) begin
+                    mem_addr   <= message_addr;
+                    word_index <= 5'd0;
+                    state      <= READ_WAIT;
+                end
+            end
 
+            READ_WAIT: state <= READ_CAPTURE;
+
+            READ_CAPTURE: begin
+                if (word_index < 5'd16)
+                    schedule[word_index[3:0]] <= mem_read_data;
+                else
+                    header_tail[word_index - 5'd16] <= mem_read_data;
+
+                if (word_index == 5'd18) begin
+                    state <= HEADER_READY;
+                end else begin
+                    mem_addr   <= mem_addr + 16'd1;
+                    word_index <= word_index + 5'd1;
+                    state      <= READ_WAIT;
+                end
+            end
+
+            HEADER_READY: begin
+                {a,b,c,d,e,f,g,h} <= {IV[0],IV[1],IV[2],IV[3],IV[4],IV[5],IV[6],IV[7]};
+                round_index <= 6'd0;
+                state <= COMPRESS;
+            end
+
+            COMPRESS: begin
+                {a,b,c,d,e,f,g,h} <= sha256_op(a,b,c,d,e,f,g,h,schedule[0],{2'b0,round_index});
+                for (int i = 0; i < 15; i++)
+                    schedule[i] <= schedule[i+1];
+                schedule[15] <= word_expansion(schedule[0],schedule[1],schedule[9],schedule[14]);
+                if (round_index == 63)
+                    state <= SAVE_MIDSTATE;
+                else
+                    round_index <= round_index + 1'b1;
+            end
+
+            SAVE_MIDSTATE: begin
+                midstate[0] <= IV[0] + a;
+                midstate[1] <= IV[1] + b;
+                midstate[2] <= IV[2] + c;
+                midstate[3] <= IV[3] + d;
+                midstate[4] <= IV[4] + e;
+                midstate[5] <= IV[5] + f;
+                midstate[6] <= IV[6] + g;
+                midstate[7] <= IV[7] + h;
+                state <= MIDSTATE_READY;
+            end
+
+            MIDSTATE_READY: state <= MIDSTATE_READY;
+            default: state <= IDLE;
+        endcase
+    end
+end
 
 endmodule
