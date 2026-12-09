@@ -14,7 +14,7 @@ The course handout lists December 11, 2026 at 11:59 PM as the deadline. The five
 |---|---|---|---|
 | Import starter files and configure ModelSim and Quartus | Setup | Complete | [Setup commit](https://github.com/LawrenceL05/ece111-final-project/commit/6b2d395584829f7caff677a29bf3b6147ec4f8d6). Starter and testbench compiled and loaded in ModelSim. |
 | Read the 19-word header and compute the shared first-block hash | Lawrence | Complete | [Verified implementation and testbench](https://github.com/LawrenceL05/ece111-final-project/commit/0171ab8480e221491dde3ef2cf7103117081d38a). ModelSim matched all eight midstate words and all three saved header words. |
-| Implement serial double hashing for nonces 0–15 and write the 16 H0 results | Unassigned | Not started | |
+| Implement serial double hashing for nonces 0–15 and write the 16 H0 results | Lawrence | Complete | [Serial RTL](https://github.com/LawrenceL05/ece111-final-project/blob/c705991b2c1c69cdea241233141a4153426e7f40/part2/rtl/bitcoin_hash.sv) and [course ModelSim transcript](https://github.com/LawrenceL05/ece111-final-project/blob/c705991b2c1c69cdea241233141a4153426e7f40/part2/evidence/serial-modelsim-transcript.txt). All 16 H0 results matched in 2,203 cycles. |
 | Implement the parallel nonce design and compare it with the serial design | Unassigned | Not started | |
 | Optimize simplified SHA-256 and compare it with the Part I baseline | Unassigned | Not started | |
 | Verify both cores and capture passing transcripts and waveforms | Unassigned | Not started | |
