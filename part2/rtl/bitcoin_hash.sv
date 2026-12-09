@@ -7,9 +7,9 @@ module bitcoin_hash (input logic        clk, reset_n, start,
 
 parameter num_nonces = 16;
 
-typedef enum logic [2:0] {
+typedef enum logic [3:0] {
     IDLE, READ_WAIT, READ_CAPTURE, HEADER_READY,
-    COMPRESS, SAVE_MIDSTATE, MIDSTATE_READY
+    COMPRESS, SAVE_MIDSTATE, MIDSTATE_READY, LOAD_DIGEST, WRITE_H0
 } state_t;
 
 state_t state;
@@ -23,7 +23,10 @@ localparam logic [31:0] IV [0:7] = '{
 logic [4:0] word_index;
 logic [31:0] schedule [0:15];
 logic [31:0] header_tail [0:2];
-logic [31:0] hout[num_nonces];
+localparam int NONCE_WIDTH = num_nonces > 1 ? $clog2(num_nonces) : 1;
+logic [NONCE_WIDTH-1:0] nonce;
+logic [15:0] write_addr;
+state_t after_compress;
 
 parameter int k[64] = '{
     32'h428a2f98,32'h71374491,32'hb5c0fbcf,32'he9b5dba5,32'h3956c25b,32'h59f111f1,32'h923f82a4,32'hab1c5ed5,
@@ -65,8 +68,8 @@ end
 endfunction
 
 assign mem_clk        = clk;
-assign mem_we         = 1'b0;
-assign mem_write_data = 32'd0;
+assign mem_we         = (state == WRITE_H0);
+assign mem_write_data = IV[0] + a;
 assign done           = (state == IDLE);
 
 always_ff @(posedge clk or negedge reset_n) begin
@@ -79,6 +82,8 @@ always_ff @(posedge clk or negedge reset_n) begin
             IDLE: begin
                 if (start) begin
                     mem_addr   <= message_addr;
+                    write_addr <= output_addr;
+                    nonce      <= '0;
                     word_index <= 5'd0;
                     state      <= READ_WAIT;
                 end
@@ -104,6 +109,7 @@ always_ff @(posedge clk or negedge reset_n) begin
             HEADER_READY: begin
                 {a,b,c,d,e,f,g,h} <= {IV[0],IV[1],IV[2],IV[3],IV[4],IV[5],IV[6],IV[7]};
                 round_index <= 6'd0;
+                after_compress <= SAVE_MIDSTATE;
                 state <= COMPRESS;
             end
 
@@ -113,7 +119,7 @@ always_ff @(posedge clk or negedge reset_n) begin
                     schedule[i] <= schedule[i+1];
                 schedule[15] <= word_expansion(schedule[0],schedule[1],schedule[9],schedule[14]);
                 if (round_index == 63)
-                    state <= SAVE_MIDSTATE;
+                    state <= after_compress;
                 else
                     round_index <= round_index + 1'b1;
             end
@@ -130,7 +136,50 @@ always_ff @(posedge clk or negedge reset_n) begin
                 state <= MIDSTATE_READY;
             end
 
-            MIDSTATE_READY: state <= MIDSTATE_READY;
+            MIDSTATE_READY: begin
+                for (int i = 0; i < 3; i++)
+                    schedule[i] <= header_tail[i];
+                schedule[3] <= 32'(nonce);
+                schedule[4] <= 32'h80000000;
+                for (int i = 5; i < 15; i++)
+                    schedule[i] <= '0;
+                schedule[15] <= 32'd640;
+                {a,b,c,d,e,f,g,h} <= {midstate[0],midstate[1],midstate[2],midstate[3],
+                                       midstate[4],midstate[5],midstate[6],midstate[7]};
+                round_index <= '0;
+                after_compress <= LOAD_DIGEST;
+                state <= COMPRESS;
+            end
+
+            LOAD_DIGEST: begin
+                schedule[0] <= midstate[0] + a;
+                schedule[1] <= midstate[1] + b;
+                schedule[2] <= midstate[2] + c;
+                schedule[3] <= midstate[3] + d;
+                schedule[4] <= midstate[4] + e;
+                schedule[5] <= midstate[5] + f;
+                schedule[6] <= midstate[6] + g;
+                schedule[7] <= midstate[7] + h;
+                schedule[8] <= 32'h80000000;
+                for (int i = 9; i < 15; i++)
+                    schedule[i] <= '0;
+                schedule[15] <= 32'd256;
+                {a,b,c,d,e,f,g,h} <= {IV[0],IV[1],IV[2],IV[3],IV[4],IV[5],IV[6],IV[7]};
+                round_index <= '0;
+                after_compress <= WRITE_H0;
+                mem_addr <= write_addr;
+                state <= COMPRESS;
+            end
+
+            WRITE_H0: begin
+                if (nonce == NONCE_WIDTH'(num_nonces - 1))
+                    state <= IDLE;
+                else begin
+                    nonce <= nonce + 1'b1;
+                    write_addr <= write_addr + 1'b1;
+                    state <= MIDSTATE_READY;
+                end
+            end
             default: state <= IDLE;
         endcase
     end
