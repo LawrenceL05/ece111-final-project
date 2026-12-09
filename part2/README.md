@@ -15,7 +15,7 @@ The course handout lists December 11, 2026 at 11:59 PM as the deadline. The five
 | Import starter files and configure ModelSim and Quartus | Setup | Complete | [Setup commit](https://github.com/LawrenceL05/ece111-final-project/commit/6b2d395584829f7caff677a29bf3b6147ec4f8d6). Starter and testbench compiled and loaded in ModelSim. |
 | Read the 19-word header and compute the shared first-block hash | Lawrence | Complete | [Verified implementation and testbench](https://github.com/LawrenceL05/ece111-final-project/commit/0171ab8480e221491dde3ef2cf7103117081d38a). ModelSim matched all eight midstate words and all three saved header words. |
 | Implement serial double hashing for nonces 0–15 and write the 16 H0 results | Lawrence | Complete | [Serial RTL](https://github.com/LawrenceL05/ece111-final-project/blob/c705991b2c1c69cdea241233141a4153426e7f40/part2/rtl/bitcoin_hash.sv) and [course ModelSim transcript](https://github.com/LawrenceL05/ece111-final-project/blob/c705991b2c1c69cdea241233141a4153426e7f40/part2/evidence/serial-modelsim-transcript.txt). All 16 H0 results matched in 2,203 cycles. |
-| Implement the parallel nonce design and compare it with the serial design | Unassigned | Not started | |
+| Implement the parallel nonce design and compare it with the serial design | Lawrence | Complete | [Verified RTL and reports](https://github.com/LawrenceL05/ece111-final-project/tree/967d6d3/part2). All 16 results matched in 383 cycles. |
 | Optimize simplified SHA-256 and compare it with the Part I baseline | Unassigned | Not started | |
 | Verify both cores and capture passing transcripts and waveforms | Unassigned | Not started | |
 | Run Quartus and record area, timing, and cycle counts for each design | Unassigned | Not started | |
@@ -29,5 +29,7 @@ The course handout lists December 11, 2026 at 11:59 PM as the deadline. The five
 - Check zero block-memory bits, no inferred latches or megafunctions, and clk as the only clock with mem_clk driven by clk. Capture the Slow 900 mV 100 C Fmax.
 
 ## Submission evidence
+
+The serial design used 1,560 ALUTs and 1,179 registers at 129.89 MHz. Eight lanes used 10,416 ALUTs and 6,555 registers at 118.13 MHz. For all 16 nonces, latency at the Slow 900 mV, 100 °C Fmax fell from 16.96 to 3.24 µs. Both designs used zero block-memory bits.
 
 Handout pp. 28�31 specify RTL and testbenches, passing simulation transcripts and waveforms, fitter and static timing reports for both SHA and Bitcoin hashing, and separate completed summary workbooks. Include the Bitcoin resource and timing screenshots in the report. Keep filled student information in the private submission package.
