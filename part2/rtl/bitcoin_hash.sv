@@ -14,17 +14,21 @@ typedef enum logic [3:0] {
 
 state_t state;
 logic [5:0] round_index;
-logic [31:0] a, b, c, d, e, f, g, h;
+
 logic [31:0] midstate [0:7];
 localparam logic [31:0] IV [0:7] = '{
     32'h6a09e667, 32'hbb67ae85, 32'h3c6ef372, 32'ha54ff53a,
     32'h510e527f, 32'h9b05688c, 32'h1f83d9ab, 32'h5be0cd19
 };
 logic [4:0] word_index;
-logic [31:0] schedule [0:15];
+
 logic [31:0] header_tail [0:2];
 localparam int NONCE_WIDTH = num_nonces > 1 ? $clog2(num_nonces) : 1;
 logic [NONCE_WIDTH-1:0] nonce;
+localparam int LANES = num_nonces < 8 ? num_nonces : 8;
+localparam int LANE_WIDTH = LANES > 1 ? $clog2(LANES) : 1;
+logic [LANE_WIDTH-1:0] write_lane;
+logic [31:0] result [LANES];
 logic [15:0] write_addr;
 state_t after_compress;
 
@@ -69,88 +73,41 @@ endfunction
 
 assign mem_clk        = clk;
 assign mem_we         = (state == WRITE_H0);
-assign mem_write_data = IV[0] + a;
+assign mem_write_data = result[write_lane];
 assign done           = (state == IDLE);
 
-always_ff @(posedge clk or negedge reset_n) begin
-    if (!reset_n) begin
-        state      <= IDLE;
-        word_index <= 5'd0;
-        mem_addr   <= 16'd0;
-    end else begin
+
+// All lanes advance in lockstep. Lane zero also computes the shared first block.
+genvar lane;
+generate
+for (lane = 0; lane < LANES; lane++) begin : hash_lane
+    logic [31:0] schedule [0:15];
+    logic [31:0] a, b, c, d, e, f, g, h;
+    assign result[lane] = IV[0] + a;
+
+    always_ff @(posedge clk) begin
         case (state)
-            IDLE: begin
-                if (start) begin
-                    mem_addr   <= message_addr;
-                    write_addr <= output_addr;
-                    nonce      <= '0;
-                    word_index <= 5'd0;
-                    state      <= READ_WAIT;
-                end
-            end
-
-            READ_WAIT: state <= READ_CAPTURE;
-
-            READ_CAPTURE: begin
-                if (word_index < 5'd16)
-                    schedule[word_index[3:0]] <= mem_read_data;
-                else
-                    header_tail[word_index - 5'd16] <= mem_read_data;
-
-                if (word_index == 5'd18) begin
-                    state <= HEADER_READY;
-                end else begin
-                    mem_addr   <= mem_addr + 16'd1;
-                    word_index <= word_index + 5'd1;
-                    state      <= READ_WAIT;
-                end
-            end
-
-            HEADER_READY: begin
+            READ_CAPTURE: if (lane == 0 && word_index < 16)
+                schedule[word_index[3:0]] <= mem_read_data;
+            HEADER_READY: if (lane == 0)
                 {a,b,c,d,e,f,g,h} <= {IV[0],IV[1],IV[2],IV[3],IV[4],IV[5],IV[6],IV[7]};
-                round_index <= 6'd0;
-                after_compress <= SAVE_MIDSTATE;
-                state <= COMPRESS;
-            end
-
             COMPRESS: begin
                 {a,b,c,d,e,f,g,h} <= sha256_op(a,b,c,d,e,f,g,h,schedule[0],{2'b0,round_index});
                 for (int i = 0; i < 15; i++)
                     schedule[i] <= schedule[i+1];
                 schedule[15] <= word_expansion(schedule[0],schedule[1],schedule[9],schedule[14]);
-                if (round_index == 63)
-                    state <= after_compress;
-                else
-                    round_index <= round_index + 1'b1;
             end
-
-            SAVE_MIDSTATE: begin
-                midstate[0] <= IV[0] + a;
-                midstate[1] <= IV[1] + b;
-                midstate[2] <= IV[2] + c;
-                midstate[3] <= IV[3] + d;
-                midstate[4] <= IV[4] + e;
-                midstate[5] <= IV[5] + f;
-                midstate[6] <= IV[6] + g;
-                midstate[7] <= IV[7] + h;
-                state <= MIDSTATE_READY;
-            end
-
             MIDSTATE_READY: begin
                 for (int i = 0; i < 3; i++)
                     schedule[i] <= header_tail[i];
-                schedule[3] <= 32'(nonce);
+                schedule[3] <= 32'(nonce) + lane;
                 schedule[4] <= 32'h80000000;
                 for (int i = 5; i < 15; i++)
                     schedule[i] <= '0;
                 schedule[15] <= 32'd640;
                 {a,b,c,d,e,f,g,h} <= {midstate[0],midstate[1],midstate[2],midstate[3],
                                        midstate[4],midstate[5],midstate[6],midstate[7]};
-                round_index <= '0;
-                after_compress <= LOAD_DIGEST;
-                state <= COMPRESS;
             end
-
             LOAD_DIGEST: begin
                 schedule[0] <= midstate[0] + a;
                 schedule[1] <= midstate[1] + b;
@@ -165,6 +122,84 @@ always_ff @(posedge clk or negedge reset_n) begin
                     schedule[i] <= '0;
                 schedule[15] <= 32'd256;
                 {a,b,c,d,e,f,g,h} <= {IV[0],IV[1],IV[2],IV[3],IV[4],IV[5],IV[6],IV[7]};
+            end
+        endcase
+    end
+
+    if (lane == 0) begin
+        always_ff @(posedge clk) begin
+            if (state == SAVE_MIDSTATE) begin
+                midstate[0] <= IV[0] + a;
+                midstate[1] <= IV[1] + b;
+                midstate[2] <= IV[2] + c;
+                midstate[3] <= IV[3] + d;
+                midstate[4] <= IV[4] + e;
+                midstate[5] <= IV[5] + f;
+                midstate[6] <= IV[6] + g;
+                midstate[7] <= IV[7] + h;
+            end
+        end
+    end
+end
+endgenerate
+
+always_ff @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin
+        state      <= IDLE;
+        word_index <= 5'd0;
+        mem_addr   <= 16'd0;
+    end else begin
+        case (state)
+            IDLE: begin
+                if (start) begin
+                    mem_addr   <= message_addr;
+                    write_addr <= output_addr;
+                    nonce      <= '0;
+                    write_lane <= '0;
+                    word_index <= 5'd0;
+                    state      <= READ_WAIT;
+                end
+            end
+
+            READ_WAIT: state <= READ_CAPTURE;
+
+            READ_CAPTURE: begin
+                if (word_index >= 5'd16)
+                    header_tail[word_index - 5'd16] <= mem_read_data;
+
+                if (word_index == 5'd18) begin
+                    state <= HEADER_READY;
+                end else begin
+                    mem_addr   <= mem_addr + 16'd1;
+                    word_index <= word_index + 5'd1;
+                    state      <= READ_WAIT;
+                end
+            end
+
+            HEADER_READY: begin
+                round_index <= 6'd0;
+                after_compress <= SAVE_MIDSTATE;
+                state <= COMPRESS;
+            end
+
+            COMPRESS: begin
+                if (round_index == 63)
+                    state <= after_compress;
+                else
+                    round_index <= round_index + 1'b1;
+            end
+
+            SAVE_MIDSTATE: begin
+                state <= MIDSTATE_READY;
+            end
+
+            MIDSTATE_READY: begin
+                round_index <= '0;
+                after_compress <= LOAD_DIGEST;
+                state <= COMPRESS;
+            end
+
+            LOAD_DIGEST: begin
                 round_index <= '0;
                 after_compress <= WRITE_H0;
                 mem_addr <= write_addr;
@@ -172,13 +207,16 @@ always_ff @(posedge clk or negedge reset_n) begin
             end
 
             WRITE_H0: begin
-                if (nonce == NONCE_WIDTH'(num_nonces - 1))
+                write_addr <= write_addr + 1'b1;
+                mem_addr <= write_addr + 1'b1;
+                if (32'(nonce) + 32'(write_lane) == num_nonces - 1)
                     state <= IDLE;
-                else begin
-                    nonce <= nonce + 1'b1;
-                    write_addr <= write_addr + 1'b1;
+                else if (write_lane == LANE_WIDTH'(LANES - 1)) begin
+                    nonce <= nonce + NONCE_WIDTH'(LANES);
+                    write_lane <= '0;
                     state <= MIDSTATE_READY;
-                end
+                end else
+                    write_lane <= write_lane + 1'b1;
             end
             default: state <= IDLE;
         endcase

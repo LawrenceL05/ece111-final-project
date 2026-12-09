@@ -11,3 +11,4 @@ set_global_assignment -name NUM_PARALLEL_PROCESSORS 2
 set_global_assignment -name AUTO_RAM_RECOGNITION OFF
 set_global_assignment -name AUTO_SHIFT_REGISTER_RECOGNITION OFF
 set_global_assignment -name AUTO_ROM_RECOGNITION OFF
+set_global_assignment -name SDC_FILE bitcoin_hash.sdc
