@@ -10,7 +10,7 @@ Fill in owners together before starting. The suggested split is a starting point
 | Handshake integration and waveform verification | Lawrence | Complete | [ModelSim waveforms and report](../evidence/README.md) |
 | SHA schedule and compression datapath | Al | Complete | [PR #1](https://github.com/LawrenceL05/ece111-final-project/pull/1): supplied testbench passes (185 cycles); Fmax 156.47 MHz, 1,617 ALUTs, 1,751 registers, 0 block memory bits |
 | SHA controller, memory timing, and writes | Al | Complete | [PR #1](https://github.com/LawrenceL05/ece111-final-project/pull/1): supplied testbench passes (185 cycles); Fmax 156.47 MHz, 1,617 ALUTs, 1,751 registers, 0 block memory bits |
-| Self-checking simulation and synthesis | Unassigned | Not started | |
-| Report, spreadsheet, and final package | Both | Not started | |
+| Self-checking simulation and synthesis | Team | Complete | [Quartus and simulation evidence](../evidence/) |
+| Course submission | Both | Tracked separately | Submission receipt unverified |
 
 Agree on module interfaces before coding. Keep the provided names and ports. Review the other person's work at integration points and record failing as well as passing tests in the PR.
